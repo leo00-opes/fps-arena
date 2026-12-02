@@ -1,0 +1,13 @@
+# FPS Arena dependencies
+#
+# Pygame provides the window, input handling and the 2D HUD/shop layer.
+# Classic "pygame" ships wheels for Python 3.10-3.13; on newer interpreters
+# (3.14+) it is replaced by "pygame-ce", the API-compatible community build
+# that still provides the same `import pygame` module.
+pygame>=2.5.0,<3; python_version < "3.14"
+pygame-ce>=2.5.0,<3; python_version >= "3.14"
+
+# OpenGL bindings used by the 3D renderer. NumPy enables PyOpenGL's fast
+# array handlers and avoids its "No numpy module present" startup warning.
+PyOpenGL>=3.1.7
+numpy>=1.26

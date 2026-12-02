@@ -1,0 +1,23 @@
+# ---- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# ---- Tooling caches -----------------------------------------------------
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# ---- Runtime state (written by the game, not source) --------------------
+savegame.json
+config.json
+
+# ---- OS / editor --------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# ---- Assistant workspace data (not part of the project) -----------------
+.workbuddy-ai/
