@@ -19,6 +19,8 @@ CONFIG_FILE = GAME_DIR / "config.json"
 DEFAULT_LANGUAGE = "en"
 DEFAULT_VOLUME = 0.55
 DEFAULT_MUTED = False
+DEFAULT_PLAYER_NAME = "PLAYER"
+PLAYER_NAME_MAX_LENGTH = 16
 
 VALID_LANGUAGES = ("en", "zh")
 
@@ -36,7 +38,21 @@ class ConfigManager:
         self.language = DEFAULT_LANGUAGE
         self.volume = DEFAULT_VOLUME
         self.muted = DEFAULT_MUTED
+        self.player_name = DEFAULT_PLAYER_NAME
         self.load()
+
+    @staticmethod
+    def _sanitize_name(value: object) -> str:
+        """Keep a display name short, printable and single-line."""
+        if not isinstance(value, str):
+            return DEFAULT_PLAYER_NAME
+        name = " ".join(value.strip().split())
+        if not name:
+            return DEFAULT_PLAYER_NAME
+        name = name[:PLAYER_NAME_MAX_LENGTH]
+        if any(not ch.isprintable() for ch in name):
+            return DEFAULT_PLAYER_NAME
+        return name
 
     # -- disk ----------------------------------------------------------------
 
@@ -66,6 +82,7 @@ class ConfigManager:
 
         muted = data.get("muted", DEFAULT_MUTED)
         self.muted = bool(muted) if isinstance(muted, bool) else DEFAULT_MUTED
+        self.player_name = self._sanitize_name(data.get("player_name"))
 
     def save(self) -> None:
         """Write the current settings back to ``config.json`` atomically."""
@@ -73,6 +90,7 @@ class ConfigManager:
             "language": self.language,
             "volume": round(self.volume, 4),
             "muted": self.muted,
+            "player_name": self.player_name,
         }
         tmp = self.path.with_suffix(".tmp")
         try:
@@ -104,10 +122,16 @@ class ConfigManager:
 
     # -- helpers -------------------------------------------------------------
 
+    def set_player_name(self, name: str) -> None:
+        """Persist *name* after sanitising it; invalid names restore the default."""
+        self.player_name = self._sanitize_name(name)
+        self.save()
+
     def _apply_defaults(self) -> None:
         self.language = DEFAULT_LANGUAGE
         self.volume = DEFAULT_VOLUME
         self.muted = DEFAULT_MUTED
+        self.player_name = DEFAULT_PLAYER_NAME
 
     @property
     def effective_volume(self) -> float:

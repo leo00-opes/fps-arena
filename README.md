@@ -59,9 +59,14 @@ up to four players over your local network.
   synthesised at startup with `pygame.mixer`.
 - **Main menu** with an orbiting arena backdrop (the brawl keeps running),
   clickable mode/difficulty selectors, CONTINUE / NEW GAME / ARMORY /
-  CO-OP LAN / SETTINGS / CLEAR SAVE / QUIT, and a pause menu.
+  CO-OP LAN / SETTINGS / CLEAR SAVE / QUIT, a bottom-left name button, and a
+  pause menu.
 - **English and Simplified Chinese UI**, switchable in Settings and remembered
   in `config.json`.
+- **Custom player name**: choose a display name (up to 16 characters) in
+  Settings. It appears in kill and death HUD messages, on the TAB leaderboard
+  and death screen, and it is your identity in LAN matches. Stored in
+  `config.json`, so New Game and Clear Save leave it alone.
 
 ## Requirements
 
@@ -125,9 +130,23 @@ python main.py
 | `B` (main menu) | Open the armory without starting a match |
 | `L` (main menu) | Open the LAN co-op menu |
 | `L` / `M` (settings) | Switch language / toggle mute |
+| Name field (settings) | Click to edit, type, then `Enter` / `Esc` / click away to save |
 
 Arrow keys also turn and pitch the camera, which is useful if the mouse grab is
 unavailable.
+
+## Player name
+
+Click the **NAME** button at the bottom-left of the main menu, or open
+**SETTINGS** from the main menu or pause screen and click the **PLAYER NAME**
+field. Type up to 16 characters, then press `Enter`, press `Esc`
+or click elsewhere to save; `Backspace` deletes, and an empty or overlong name
+falls back to `PLAYER`. The name is stored in `config.json`, so it survives New
+Game and Clear Save.
+
+Your name is used in the HUD: kills read `Nova eliminated Viper` (or
+`Nova headshot Viper  +$150`), and deaths read `VIPER  >  NOVA`. It also appears
+on the TAB leaderboard, on the death screen, and as your name in LAN lobbies.
 
 ## Language
 
@@ -282,11 +301,11 @@ The multipliers are defined in `DIFFICULTY_SETTINGS` near the top of `main.py`.
 ├── main.py          # the entire game: engine, world, AI, weapons, HUD, audio,
 │                    # LAN UI and host/client match logic
 ├── netplay.py       # UDP transport, LAN discovery and networking defaults
-├── config.py        # config.json loader/saver (language, volume, mute)
+├── config.py        # config.json loader/saver (language, volume, mute, player name)
 ├── strings.py       # English/Chinese UI text
 ├── requirements.txt # Pygame + PyOpenGL + NumPy
 ├── start.command    # executable macOS launcher (Python check, venv, pip, run)
-├── config.json      # UI language, volume and mute (created on first run)
+├── config.json      # UI language, volume, mute and player name (created on first run)
 ├── README.md        # English documentation (this file)
 ├── readme_ZH.md     # Simplified Chinese documentation
 └── savegame.json    # created on first save (money, unlocks, level, XP,
@@ -330,6 +349,8 @@ its rendering/UI methods.
   game starts from a clean profile instead of crashing.
 - Missing fields (for example saves from older versions) fall back to safe
   defaults; XP stored beyond a level threshold is rolled into levels on load.
+- The player name is **not** part of this profile: `config.json` stores it
+  separately, so New Game and Clear Save do not reset it.
 
 ## Customising
 

@@ -43,6 +43,9 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     "mute":               {"en": "MUTE",                               "zh": "静音"},
     "unmute":             {"en": "UNMUTE",                             "zh": "取消静音"},
     "settings_close":     {"en": "ESC  back",                          "zh": "ESC  返回"},
+    "player_name":        {"en": "PLAYER NAME",                        "zh": "玩家名称"},
+    "name_hint":          {"en": "CLICK TO EDIT   -   ENTER TO SAVE",  "zh": "点击编辑   -   ENTER 保存"},
+    "name_button":        {"en": "NAME: {name}",                       "zh": "名称：{name}"},
 
     # ---- pause menu ----
     "paused":             {"en": "PAUSED",                             "zh": "已暂停"},
@@ -86,7 +89,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     # ---- death / respawn ----
     "headshot_title":     {"en": "HEADSHOT",                           "zh": "爆头击杀"},
     "eliminated":         {"en": "ELIMINATED",                         "zh": "已被击杀"},
-    "by":                 {"en": "by {killer}",                        "zh": "被 {killer} 击杀"},
+    "by":                 {"en": "{victim}   <   {killer}",            "zh": "{victim}   <   {killer}"},
     "respawning_in":      {"en": "Respawning in {time:.1f}s",          "zh": "{time:.1f} 秒后重生"},
     "balance_kept":       {"en": "Balance kept: ${money}",             "zh": "保留余额: ${money}"},
     "enter_respawn":      {"en": "ENTER  respawn now",                 "zh": "ENTER  立即重生"},
@@ -100,8 +103,11 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     "ntf_level_up":       {"en": "LEVEL UP!  You are now level {level}",
                            "zh": "升级！  你现在是 {level} 级"},
     "ntf_headshot":       {"en": "HEADSHOT",                           "zh": "爆头"},
-    "ntf_headshot_reward":{"en": "HEADSHOT   +${reward}",              "zh": "爆头   +${reward}"},
     "ntf_target_down":    {"en": "Target down",                        "zh": "目标已倒下"},
+    "ntf_you_killed":     {"en": "{name} eliminated {target}",         "zh": "{name} 淘汰了 {target}"},
+    "ntf_you_headshot":   {"en": "{name} headshot {target}   +${reward}",
+                           "zh": "{name} 爆头击杀 {target}   +${reward}"},
+    "ntf_you_headshot_lan":{"en": "{name} headshot {target}",          "zh": "{name} 爆头击杀 {target}"},
     "ntf_reloaded":       {"en": "Reloaded",                           "zh": "装弹完成"},
     "ntf_respawned":      {"en": "Respawned",                          "zh": "已重生"},
     "ntf_equipped":       {"en": "Equipped {weapon}",                  "zh": "已装备 {weapon}"},
@@ -113,8 +119,8 @@ _STRINGS: Dict[str, Dict[str, str]] = {
                            "zh": "联机对战中武器库已禁用"},
     "ntf_disconnected":   {"en": "{name} disconnected",                "zh": "{name} 已断开连接"},
     "ntf_you_eliminated": {"en": "You were eliminated",                "zh": "你已被击杀"},
-    "ntf_headshot_by":    {"en": "HEADSHOT BY {killer}",               "zh": "被 {killer} 爆头击杀"},
-    "ntf_eliminated_by":  {"en": "ELIMINATED BY {killer}",             "zh": "被 {killer} 击杀"},
+    "ntf_headshot_by":    {"en": "HEADSHOT   {killer}   >   {victim}", "zh": "爆头   {killer}   >   {victim}"},
+    "ntf_eliminated_by":  {"en": "KILLED   {killer}   >   {victim}",   "zh": "击杀   {killer}   >   {victim}"},
     "ntf_npc_headshot":   {"en": "{shooter} headshot {target}",        "zh": "{shooter} 爆头击杀 {target}"},
     "ntf_npc_bought":     {"en": "{name} bought {weapon}",             "zh": "{name} 购买了 {weapon}"},
 
@@ -175,7 +181,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
 
     # ---- leaderboard extras ----
     "lb_you":             {"en": "YOU",                                "zh": "你"},
-    "lb_you_level":       {"en": "YOU  (level {level})",               "zh": "你  ({level} 级)"},
+    "lb_you_level":       {"en": "{name}  (YOU, level {level})",       "zh": "{name}  (你，{level} 级)"},
     "lb_vs":              {"en": "vs",                                 "zh": "对"},
     "lb_level_line":      {"en": "LEVEL {level}   -   {mode}   -   {difficulty}   -   TAB to close",
                            "zh": "等级 {level}   -   {mode}   -   {difficulty}   -   TAB 关闭"},
