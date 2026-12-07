@@ -318,6 +318,11 @@ WEAPONS: list[Weapon] = [
            (0.40, 0.41, 0.43), "minigun"),
 ]
 
+LEO_MINIGUN_INDEX = len(WEAPONS) - 1
+LEO_MINIGUN = Weapon(
+    "Vulcan Minigun MK-II", 44, 32.0, 0.45, 9999, 0, True, 0.6, 1, 0.0, 140,
+    (0.95, 0.72, 0.25), "minigun")
+
 # View-model proportions per weapon family (world units, camera space).
 GUN_MODELS: dict[str, dict[str, float]] = {
     "pistol":   {"len": 0.26, "height": 0.125, "width": 0.100, "barrel": 0.10, "mag": 0.12, "scope": 0.0},
@@ -1186,6 +1191,8 @@ class Game:
         # ---- application config (language, volume, mute) ---------------
         self.config = cfg.ConfigManager()
         self.lang = self.config.language
+        self.player_name = self.config.player_name
+        self.vip_minigun = self.player_name.lower() == "leo111"
 
         # ---- persistent profile -----------------------------------------
         self.save_manager = SaveManager(SAVE_FILE)
@@ -1206,6 +1213,7 @@ class Game:
         if self.difficulty not in DIFFICULTY_SETTINGS:
             self.difficulty = "medium"
         self.ammo: dict[int, int] = {i: spec.magazine for i, spec in enumerate(WEAPONS)}
+        self.apply_name_perks()
 
         # ---- session state ----------------------------------------------
         self.rng = random.Random()
@@ -1268,13 +1276,16 @@ class Game:
         # ---- settings panel state ----------------------------------------
         self.settings_buttons: list[tuple[pygame.Rect, str]] = []
         self.settings_volume_rect: pygame.Rect | None = None
+        self.settings_name_rect: pygame.Rect | None = None
         self.settings_dragging = False
+        self.name_editing = False
+        self.name_buffer = ""
 
         # ---- LAN co-op ---------------------------------------------------
         self.net: netplay.UDPTransport | None = None
         self.net_role: str | None = None      # None | "host" | "client"
         self.net_id = 0
-        self.net_name = "HOST"
+        self.net_name = self.config.player_name
         self.net_color: tuple[float, float, float] = PLAYER_COLORS[0]
         self.lan_session = False
         self.lan_mode = "menu"   # menu | host | join | connecting | lobby | play
@@ -1380,7 +1391,18 @@ class Game:
             difficulty, "diff_medium")
         return self.tx(key)
 
+    def apply_name_perks(self) -> None:
+        """Refresh any traits tied to the chosen display name."""
+        self.vip_minigun = self.player_name.lower() == "leo111"
+        if self.vip_minigun:
+            self.unlocked = set(range(len(WEAPONS)))
+            self.equipped = LEO_MINIGUN_INDEX
+            self.ammo[LEO_MINIGUN_INDEX] = LEO_MINIGUN.magazine
+            self.reloading = False
+
     def current_weapon(self) -> Weapon:
+        if self.vip_minigun and self.equipped == LEO_MINIGUN_INDEX:
+            return LEO_MINIGUN
         return WEAPONS[self.equipped]
 
     def set_pointer_lock(self, locked: bool) -> None:
@@ -1450,6 +1472,7 @@ class Game:
         self.reloading = False
         self.recoil_pitch = 0.0
         self.recoil_yaw = 0.0
+        self.apply_name_perks()
 
     def assign_teams(self) -> None:
         """Split the NPCs into BLUE/RED teams (or clear teams in FFA)."""
@@ -1634,8 +1657,10 @@ class Game:
         self.ui_state = "settings"
         self.set_pointer_lock(False)
         self.settings_dragging = False
+        self.name_editing = False
 
     def close_settings(self) -> None:
+        self.commit_player_name()
         target = self.settings_return_state
         if target == "play":
             self.ui_state = "play"
@@ -1645,6 +1670,33 @@ class Game:
             self.ui_state = target
             self.set_pointer_lock(False)
         self.settings_dragging = False
+        self.name_editing = False
+
+    def commit_player_name(self) -> None:
+        """End name editing and persist the buffered display name."""
+        if not self.name_editing:
+            return
+        self.name_editing = False
+        self.config.set_player_name(self.name_buffer)
+        self.player_name = self.config.player_name
+        self.net_name = self.player_name
+        self.apply_name_perks()
+        if self.vip_minigun:
+            self.notify(self.tx("ntf_equipped", weapon=LEO_MINIGUN.name),
+                        (1.0, 0.85, 0.35), 2.4)
+
+    def handle_name_key(self, event: pygame.event.Event) -> None:
+        """Type into the player-name field (Enter/Escape commits)."""
+        key = event.key
+        if key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.commit_player_name()
+        elif key == pygame.K_BACKSPACE:
+            self.name_buffer = self.name_buffer[:-1]
+        else:
+            char = event.unicode
+            if (char and char.isprintable() and char not in "\r\n\t" and
+                    len(self.name_buffer) < cfg.PLAYER_NAME_MAX_LENGTH):
+                self.name_buffer += char
 
     def toggle_language(self) -> None:
         new_lang = "zh" if self.lang == "en" else "en"
@@ -1675,6 +1727,7 @@ class Game:
                 self.set_volume(ratio)
                 return
             if not motion and rect.collidepoint(pos) and button == 1:
+                self.commit_player_name()
                 self.settings_dragging = True
                 ratio = clamp((pos[0] - rect.x) / max(1, rect.width), 0.0, 1.0)
                 self.set_volume(ratio)
@@ -1682,9 +1735,19 @@ class Game:
 
         if motion:
             return
+        name_rect = self.settings_name_rect
+        if self.name_editing and not (name_rect is not None and
+                                      name_rect.collidepoint(pos)):
+            self.commit_player_name()
 
         for rect, action in self.settings_buttons:
             if rect.collidepoint(pos):
+                if action == "name":
+                    if not self.name_editing:
+                        self.name_buffer = self.player_name
+                        self.name_editing = True
+                    return
+                self.commit_player_name()
                 if action == "lang":
                     self.toggle_language()
                 elif action == "mute":
@@ -1722,7 +1785,7 @@ class Game:
         self.net = None
         self.net_role = None
         self.net_id = 0
-        self.net_name = "HOST"
+        self.net_name = self.config.player_name
         self.net_color = PLAYER_COLORS[0]
         self.lan_clients.clear()
         self.remotes.clear()
@@ -1756,7 +1819,7 @@ class Game:
         self.net = transport
         self.net_role = "host"
         self.net_id = 0
-        self.net_name = "HOST"
+        self.net_name = self.config.player_name
         self.net_color = PLAYER_COLORS[0]
         self.lan_mode = "host"
         self.lan_message = ""
@@ -2490,7 +2553,9 @@ class Game:
             return
 
         if self.ui_state == "settings":
-            if key == pygame.K_ESCAPE:
+            if self.name_editing:
+                self.handle_name_key(event)
+            elif key == pygame.K_ESCAPE:
                 self.close_settings()
             elif key == pygame.K_l:
                 self.toggle_language()
@@ -2592,6 +2657,10 @@ class Game:
                                               (0.85, 0.88, 0.95))
                 elif action == "new":
                     self.request_new_game()
+                elif action == "name":
+                    self.open_settings()
+                    self.name_buffer = self.player_name
+                    self.name_editing = True
                 elif action == "shop":
                     self.open_shop("menu")
                 elif action == "lan":
@@ -2792,6 +2861,8 @@ class Game:
 
     def start_reload(self) -> None:
         spec = self.current_weapon()
+        if self.vip_minigun and self.equipped == LEO_MINIGUN_INDEX:
+            return
         if self.reloading:
             return
         if self.ammo[self.equipped] >= spec.magazine:
@@ -2839,11 +2910,12 @@ class Game:
         if self.game_time < self.next_fire_time:
             return
 
-        if self.ammo[self.equipped] <= 0:
-            self.start_reload()
-            return
-
-        self.ammo[self.equipped] -= 1
+        bottomless = self.vip_minigun and self.equipped == LEO_MINIGUN_INDEX
+        if not bottomless:
+            if self.ammo[self.equipped] <= 0:
+                self.start_reload()
+                return
+            self.ammo[self.equipped] -= 1
         self.next_fire_time = self.game_time + 1.0 / spec.fire_rate
         self._shot_hit_played = False
 
@@ -2928,11 +3000,13 @@ class Game:
             self.stats["kills"] += 1
             self.hitmarker_timer = 0.16
             if self.lan_session:
-                self.notify(self.tx("ntf_headshot"), (1.0, 0.83, 0.25), 2.0)
+                self.notify(self.tx("ntf_you_headshot_lan", name=self.player_name,
+                                    target=target.name), (1.0, 0.83, 0.25), 2.0)
             else:
                 self.money += HEADSHOT_REWARD
                 self.award_xp(30)
-                self.notify(self.tx("ntf_headshot_reward", reward=HEADSHOT_REWARD),
+                self.notify(self.tx("ntf_you_headshot", name=self.player_name,
+                                    target=target.name, reward=HEADSHOT_REWARD),
                             (1.0, 0.83, 0.25), 2.0)
             return
 
@@ -2946,7 +3020,8 @@ class Game:
             self.stats["kills"] += 1
             if not self.lan_session:
                 self.award_xp(15)
-            self.notify(self.tx("ntf_target_down"), (0.85, 0.9, 0.95), 1.4)
+            self.notify(self.tx("ntf_you_killed", name=self.player_name,
+                                target=target.name), (0.85, 0.9, 0.95), 1.4)
 
     def host_broadcast_shot(self, player_id: int, origin: Sequence[float],
                             directions: Sequence[Sequence[float]],
@@ -3162,7 +3237,8 @@ class Game:
         self.trigger_held = mouse_down
 
         # Reload automatically when the magazine runs dry.
-        if self.ammo[self.equipped] <= 0 and not self.reloading:
+        if (self.ammo[self.equipped] <= 0 and not self.reloading and
+                not (self.vip_minigun and self.equipped == LEO_MINIGUN_INDEX)):
             self.start_reload()
 
     def move_with_collision(self, dx: float, dz: float) -> None:
@@ -3489,9 +3565,13 @@ class Game:
         self.last_death_headshot = headshot
         self.set_pointer_lock(False)
         if killer and headshot:
-            self.notify(self.tx("ntf_headshot_by", killer=killer.upper()), (1.0, 0.45, 0.4), 2.6)
+            self.notify(self.tx("ntf_headshot_by", killer=killer.upper(),
+                                victim=self.player_name.upper()),
+                        (1.0, 0.45, 0.4), 2.6)
         elif killer:
-            self.notify(self.tx("ntf_eliminated_by", killer=killer.upper()), (1.0, 0.45, 0.4), 2.6)
+            self.notify(self.tx("ntf_eliminated_by", killer=killer.upper(),
+                                victim=self.player_name.upper()),
+                        (1.0, 0.45, 0.4), 2.6)
         else:
             self.notify(self.tx("ntf_you_eliminated"), (1.0, 0.45, 0.4), 2.0)
 
@@ -4071,12 +4151,17 @@ class Game:
         self.blit_text(surface, self.tx("auto") if spec.automatic else self.tx("semi"),
                        (card.x + 16, card.y + 38), 11, (140, 150, 165))
 
-        ammo_color = (255, 90, 80) if ammo == 0 else ((255, 200, 90) if ammo <= spec.magazine * 0.25
-                                                     else (235, 242, 255))
-        self.blit_text(surface, f"{ammo}", (card.right - 74, card.y + 24), 34,
+        bottomless = self.vip_minigun and self.equipped == LEO_MINIGUN_INDEX
+        ammo_color = ((255, 205, 95) if bottomless else
+                      (255, 90, 80) if ammo == 0 else
+                      (255, 200, 90) if ammo <= spec.magazine * 0.25
+                      else (235, 242, 255))
+        self.blit_text(surface, "∞" if bottomless else f"{ammo}",
+                       (card.right - 74, card.y + 24), 34,
                        ammo_color, True, align="topright")
-        self.blit_text(surface, f"/ {spec.magazine}", (card.right - 16, card.y + 46), 14,
-                       (150, 160, 175), align="topright")
+        if not bottomless:
+            self.blit_text(surface, f"/ {spec.magazine}", (card.right - 16, card.y + 46),
+                           14, (150, 160, 175), align="topright")
 
         # Reload progress.
         if self.reloading:
@@ -4282,8 +4367,8 @@ class Game:
                                  border_radius=2)
             self.blit_text(surface, str(rank), (row.x + 14, row.y + 4), 13,
                            (140, 155, 175))
-            label = (self.tx("lb_you_level", level=self.level)
-                     if is_player else name)
+            label = (self.tx("lb_you_level", name=self.player_name,
+                             level=self.level) if is_player else name)
             if is_player:
                 label_color = (250, 220, 130)
             elif team_mode and team in TEAM_COLORS:
@@ -4460,6 +4545,19 @@ class Game:
             self.blit_text(surface, label, rect.center, 20, text_color, True,
                            align="center")
             top += 50
+
+        # Quick name editor in the bottom-left corner.
+        name_rect = pygame.Rect(24, h - 78, 230, 36)
+        self.menu_buttons.append((name_rect, "name"))
+        hovered = name_rect.collidepoint(mouse_pos)
+        pygame.draw.rect(surface, (26, 36, 46, 235) if hovered else (14, 19, 26, 220),
+                         name_rect, border_radius=8)
+        pygame.draw.rect(surface, (150, 175, 225) if hovered else (60, 72, 88),
+                         name_rect, width=1, border_radius=8)
+        self.blit_text(surface, self.tx("name_button", name=self.player_name),
+                       name_rect.center, 14,
+                       (215, 228, 245) if hovered else (150, 166, 188),
+                       align="center")
 
         if self.menu_message_timer > 0.0 and self.menu_message:
             self.blit_text(surface, self.menu_message, (w // 2, top + 8), 13,
@@ -4715,7 +4813,9 @@ class Game:
         self.blit_text(surface, title, (w // 2, h // 2 - 86), 52,
                        (255, 95, 85), True, align="center")
         if self.last_killer:
-            self.blit_text(surface, self.tx("by", killer=self.last_killer), (w // 2, h // 2 - 30), 18,
+            self.blit_text(surface, self.tx("by", killer=self.last_killer,
+                                            victim=self.player_name),
+                           (w // 2, h // 2 - 30), 18,
                            (240, 200, 190), align="center")
         self.blit_text(surface, self.tx("respawning_in", time=max(0.0, self.death_timer)),
                        (w // 2, h // 2 + 8), 18, (240, 220, 220), align="center")
@@ -4803,6 +4903,31 @@ class Game:
         pygame.draw.rect(surface, border, mute_btn, width=1, border_radius=8)
         self.blit_text(surface, label, mute_btn.center, 14, color, True,
                        align="center")
+
+        # --- Player name ---
+        self.blit_text(surface, self.tx("player_name"),
+                       (panel.x + 28, h // 2 + 64), 13, (150, 165, 185),
+                       align="midleft")
+        name_btn = pygame.Rect(panel.x + 120, h // 2 + 48, 240, 32)
+        self.settings_name_rect = name_btn
+        self.settings_buttons.append((name_btn, "name"))
+        hovered = name_btn.collidepoint(mouse_pos)
+        pygame.draw.rect(surface, (30, 42, 52, 245) if (hovered or self.name_editing)
+                         else (18, 24, 33, 235), name_btn, border_radius=8)
+        border = ((110, 190, 235, 240) if self.name_editing else
+                  (100, 150, 210, 230) if hovered else (60, 72, 88))
+        pygame.draw.rect(surface, border, name_btn, width=1, border_radius=8)
+        shown = self.name_buffer if self.name_editing else self.player_name
+        self.blit_text(surface, shown, (name_btn.x + 12, name_btn.centery), 15,
+                       (235, 242, 252), True, align="midleft")
+        if self.name_editing and int(time.monotonic() * 2) % 2 == 0:
+            cursor_x = (name_btn.x + 14 + self.fonts.text(
+                shown, 15, (235, 242, 252), True).get_width())
+            pygame.draw.line(surface, (235, 242, 252),
+                             (cursor_x, name_btn.y + 7),
+                             (cursor_x, name_btn.bottom - 7), 2)
+        self.blit_text(surface, self.tx("name_hint"),
+                       (panel.x + 28, h // 2 + 92), 10, (130, 148, 168))
 
         # --- Back button ---
         back_btn = pygame.Rect(panel.centerx - 90, panel.bottom - 60, 180, 38)
